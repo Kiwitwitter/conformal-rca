@@ -289,8 +289,16 @@ def main() -> None:
         sample_df = pd.read_parquet(DATA_DIR / ds_rows.iloc[0]["case"] / "metrics.parquet")
         ds_services[ds] = infer_candidate_services(sample_df, known_rc)
 
-    trace_ob = extract_trace_call_graph(sorted(DATA_DIR.glob("re2ob_*/traces.parquet"))[:12])
-    trace_tt = extract_trace_call_graph(sorted(DATA_DIR.glob("re2tt_*/traces.parquet"))[:10])
+    trace_ob = extract_trace_call_graph(sorted(DATA_DIR.glob("re2ob_*_1/traces.parquet"))[:12])
+    trace_tt = extract_trace_call_graph(
+        sorted(
+            [
+                p
+                for p in DATA_DIR.glob("re2tt_*/traces.parquet")
+                if p.parent.name.endswith(("_cpu_1", "_delay_1"))
+            ]
+        )[:10]
+    )
 
     records: list[dict] = []
     single_latencies_ms: list[float] = []

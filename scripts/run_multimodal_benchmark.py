@@ -290,8 +290,10 @@ def eval_hierarchical_crc(
     }
 
 
-def eval_regime_shift_re2_to_re3(
-    records: list[dict],
+def eval_regime_shift(
+    src: list[dict],
+    tgt: list[dict],
+    scorer_key: str = "m2_topo_hybrid",
     alpha: float = 0.10,
     gamma: float = 0.05,
     w_svc: float = 0.6,
@@ -299,13 +301,11 @@ def eval_regime_shift_re2_to_re3(
     n_trials: int = 30,
     seed: int = 2026,
 ) -> dict[str, object]:
-    """Zero-shot shift from RE1/RE2 infrastructure faults to RE3 code-level faults."""
+    """Zero-shot shift from source infrastructure faults to target code-level faults."""
     rng = np.random.default_rng(seed)
-    src = [r for r in records if r["suite"] in {"RE1", "RE2"}]
-    tgt = [r for r in records if r["suite"] == "RE3"]
 
     cal = HierarchicalRiskCalibrator(alpha=alpha, w_svc=w_svc, w_joint=w_joint).fit(
-        [scores_to_probs(r["scores"]["m2_topo_hybrid"], temperature=2.2) for r in src],
+        [scores_to_probs(r["scores"][scorer_key], temperature=2.2) for r in src],
         [r["family_probs"] for r in src],
         [r["root_cause"] for r in src],
         [r["fault_family"] for r in src],
@@ -326,7 +326,7 @@ def eval_regime_shift_re2_to_re3(
         sr, ss, ar0, as0, ar5, as5 = [], [], [], [], [], []
         for step_i, idx in enumerate(order):
             r = tgt[idx]
-            sp = scores_to_probs(r["scores"]["m2_topo_hybrid"], temperature=2.2)
+            sp = scores_to_probs(r["scores"][scorer_key], temperature=2.2)
             fp = r["family_probs"]
             ys, yf = r["root_cause"], r["fault_family"]
 
@@ -429,7 +429,19 @@ def main() -> None:
     mondrian_005 = eval_pooled_vs_mondrian(records, alpha=0.05, n_trials=50)
     sampling_deg = eval_sampling_degradation(records, alpha=0.10, n_trials=50)
     hier_crc = eval_hierarchical_crc(records, alphas=(0.05, 0.10, 0.15, 0.20), n_trials=50)
-    shift_re2_re3 = eval_regime_shift_re2_to_re3(records, alpha=0.10, gamma=0.05, n_trials=30)
+    re12_src = [r for r in records if r["suite"] in {"RE1", "RE2"}]
+    re2_obss_src = [r for r in records if r["dataset"] in {"RE2-OB", "RE2-SS"}]
+    re3_tgt = [r for r in records if r["suite"] == "RE3"]
+
+    shift_metric_to_re3 = eval_regime_shift(
+        re12_src, re3_tgt, scorer_key="topo_hybrid", alpha=0.10, gamma=0.05, n_trials=30
+    )
+    shift_re2_obss_to_re3 = eval_regime_shift(
+        re2_obss_src, re3_tgt, scorer_key="m2_topo_hybrid", alpha=0.10, gamma=0.05, n_trials=30
+    )
+    shift_re12_to_re3 = eval_regime_shift(
+        re12_src, re3_tgt, scorer_key="m2_topo_hybrid", alpha=0.10, gamma=0.05, n_trials=30
+    )
 
     out = {
         "n_total": len(records),
@@ -443,7 +455,9 @@ def main() -> None:
         "pooled_vs_mondrian_alpha005": mondrian_005,
         "sampling_degradation": sampling_deg,
         "hierarchical_crc": hier_crc,
-        "regime_shift_re2_to_re3": shift_re2_re3,
+        "regime_shift_metric_to_re3": shift_metric_to_re3,
+        "regime_shift_re2_to_re3": shift_re2_obss_to_re3,
+        "regime_shift_re12_to_re3": shift_re12_to_re3,
         "runtime_sec": round(time.perf_counter() - t0, 2),
     }
 
@@ -451,13 +465,17 @@ def main() -> None:
     print(f"Experiments finished in {out['runtime_sec']}s -> {OUT_PATH}")
     print("ALL_735 AC@1:", {k: v["AC@1"] for k, v in ranking_by_suite["ALL_735"].items()})
     print("RE3_90 AC@1:", {k: v["AC@1"] for k, v in ranking_by_suite["RE3_90"].items()})
-    print("Mondrian vs Pooled (alpha=0.10, M+L+T vs M):")
-    for meth in ("Pooled_LAC", "Mondrian_LAC"):
-        print(" ", meth, {k: mondrian_010[meth][k]["coverage_mean"] for k in ("M", "M+L", "M+L+T", "ALL")})
-    print("Hierarchical CRC:", hier_crc["by_alpha"])
     print(
-        "RE2->RE3 Shift:",
-        {k: shift_re2_re3[k] for k in ("static_crc", "online_aci_delay0", "online_aci_delay5")},
+        "Metric->RE3 Shift:",
+        {k: shift_metric_to_re3[k] for k in ("static_crc", "online_aci_delay0", "online_aci_delay5")},
+    )
+    print(
+        "RE2-OB/SS->RE3 Shift:",
+        {k: shift_re2_obss_to_re3[k] for k in ("static_crc", "online_aci_delay0", "online_aci_delay5")},
+    )
+    print(
+        "RE1/RE2->RE3 Shift:",
+        {k: shift_re12_to_re3[k] for k in ("static_crc", "online_aci_delay0", "online_aci_delay5")},
     )
 
 
