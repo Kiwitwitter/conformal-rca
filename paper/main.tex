@@ -1,0 +1,220 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{cite}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+
+\begin{document}
+\bstctlcite{IEEEexample:BSTcontrol}
+
+\title{Distribution-Free Root-Cause Set Localization for Cloud-Native Microservices Under Telemetry Drift}
+
+\author{Peng~Zhang%
+\thanks{P.~Zhang is an Independent Researcher (e-mail: peng.padd@gmail.com). This work was conducted independently outside of the author's employment without using any proprietary resources.}}
+
+\markboth{IEEE Networking Letters}%
+{Zhang: Distribution-Free Root-Cause Set Localization for Cloud-Native Microservices}
+
+\maketitle
+
+\begin{abstract}
+Post-incident root-cause analysis (RCA) in cloud-native microservice networks typically returns a point top-$1$ or fixed top-$k$ list of suspect services without statistical error control. During cascading latency and resource contention, top-$1$ predictions miss a large fraction of true faults and risk disruptive actions on healthy services, whereas fixed top-$k$ lists waste operator time during isolated failures. This letter presents Conformal-RCA, an out-of-band, model-agnostic localization method that wraps non-parametric, symptom-deconfounded telemetry scoring with Split Conformal Prediction and Online Adaptive Conformal Inference (ACI). Evaluated on $645$ Kubernetes fault-injection incidents across six suites and three microservice benchmarks up to $68$ services (\emph{Online Boutique}, \emph{Sock Shop}, and \emph{Train Ticket} in RCAEval), Conformal-RCA satisfies finite-sample $90\%$ and $95\%$ coverage guarantees on all six suites ($92.8\%$--$96.8\%$ at $\alpha=0.10$), whereas uncalibrated softmax cutoffs fall short ($87.0\%$--$88.3\%$) on $64$--$68$-service \emph{Train Ticket}. Conformal-RCA prunes $83.1\%$--$93.3\%$ of candidate services at $\alpha=0.10$ with $11.84$~ms median compute time and $3.73$~MiB peak memory per incident. Under zero-shot cross-architecture ($11$ to $64$--$68$ services) and cross-fault shifts, Online ACI recovers empirical coverage from $68.8\%$--$80.0\%$ to $88.5\%$--$89.4\%$, retaining $88.8\%$--$89.0\%$ coverage under $5$--$10$-incident post-mortem feedback delays.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Microservice observability, root-cause localization, conformal prediction, distribution shift, network resilience.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{C}{loud-native} services split application logic across dozens of microservices linked by synchronous remote procedure calls (RPCs)~\cite{gan2019deathstarbench,zhou2021trainticket}. In cloud infrastructure supporting financial clearing systems, healthcare information networks, and public-cloud service meshes, localized container CPU contention, memory leaks, socket exhaustion, or packet loss propagate upstream along call chains. Out-of-band post-incident root-cause analysis (RCA) over exported metrics and traces aims to identify the originating service so site reliability engineers (SREs) can apply targeted remediation~\cite{lin2018microscope,wu2020microrca,ikram2022root,lee2023eadro}.
+
+Most metric- and trace-based RCA algorithms, including causal graph methods~\cite{lin2018microscope,wu2020microrca,ikram2022root}, multimodal models~\cite{lee2023eadro}, and non-parametric change-point scorers such as BARO~\cite{pham2024baro,pham2025rcaeval}, cast localization as point ranking without finite-sample error bounds. On large service graphs, relying on top-$1$ output carries high miss rates: on the $64$--$68$-service \emph{Train Ticket} benchmark, Z-score ranking (NSigma) and BARO reach only $40.0\%$--$55.2\%$ top-$1$ accuracy, risking restarts on healthy upstream callers. Inspecting a fixed top-$5$ list adds unnecessary triage work during clear single-service faults yet still misses a $95\%$ target on $68$-service multimodal incidents ($93.6\%$). Cumulative cutoffs on uncalibrated softmax weights lack distribution-free guarantees and under-cover on larger topologies.
+
+We cast post-incident microservice localization as \emph{distribution-free set-valued prediction}~\cite{vovk2005algorithmic,lei2018distribution}: returning a small dynamic candidate set $\mathcal{C}_{1-\alpha}(X) \subseteq \mathcal{S}$ that contains the true root cause $y^*$ with probability at least $1-\alpha$. Building tight confidence sets on operational telemetry faces three practical difficulties: (i)~discrete counters (active sockets, RPC errors) frequently have zero pre-fault interquartile range ($\mathrm{IQR}=0$), where raw IQR normalization degenerates; (ii)~upstream callers inherit RPC latency spikes from faulty callees, inflating candidate sets; and (iii)~nonconformity score distributions shift across cluster sizes and fault types~\cite{gibbs2021adaptive,barber2023conformal}. This letter makes three contributions:
+\begin{enumerate}
+\item \emph{Scale-Invariant Deconfounded Scoring (Topo-Hybrid):} Multi-quantile dispersion scaling combined with RPC-symptom versus local-resource attenuation improves top-$1$ accuracy across $645$ incidents from $64.2\%$ (BARO) and $69.3\%$ (NSigma) to $76.1\%$ ($80.0\%$ on multimodal RE2) and reaches $94.7\%$ top-$3$ accuracy.
+\item \emph{Model-Agnostic Split and Online Conformal-RCA:} Wrapping arbitrary scorers with LAC~\cite{sadinle2019least} and RAPS~\cite{romano2020classification,angelopoulos2021uncertainty} guarantees finite-sample marginal coverage (Theorem~\ref{thm:coverage}), while Online ACI~\cite{gibbs2021adaptive} bounds finite-horizon miscoverage under arbitrary drift (Proposition~\ref{prop:aci}).
+\item \emph{645-Incident Evaluation and Offline CLI:} Across all $645$ RE1/RE2 failures in RCAEval~\cite{pham2025rcaeval}, Conformal-RCA meets $90\%$ and $95\%$ coverage targets while pruning $83.1\%$--$93.3\%$ of services ($\alpha=0.10$) in $11.84$~ms median latency via a read-only Python CLI (\texttt{conformal-rca}).
+\end{enumerate}
+
+\section{Problem Formulation and Deconfounded Scoring}
+\subsection{Out-of-Band Set-Valued Localization Problem}
+Consider a microservice deployment with $K = |\mathcal{S}|$ monitored components $\mathcal{S} = \{1, \dots, K\}$. Following an incident at timestamp $t_0$, an offline auditor inspects an exported telemetry snapshot $X = (\mathbf{M}, \mathcal{E})$, consisting of multivariate time-series metrics $\mathbf{M} = \{x_{s,m}(t)\}_{s \in \mathcal{S}, m \in \mathcal{M}_s}$ and an optional directed caller-to-callee graph $\mathcal{E} \subseteq \mathcal{S} \times \mathcal{S}$ with normalized call weights $w_{uv} \in (0, 1]$ from sampled traces ($\mathcal{E} = \emptyset$ when traces are unavailable). Asynchronous scrape series are forward- and backward-filled and split around $t_0$ into a pre-incident window $\mathcal{T}_{\mathrm{pre}} = [t_0 - 3W, t_0)$ and post-incident window $\mathcal{T}_{\mathrm{post}} = [t_0, t_0 + W]$ ($W = 300$~s). Given miscoverage level $\alpha \in (0, 1)$, we construct a non-empty set predictor $\mathcal{C}_{1-\alpha}: \mathcal{X} \to 2^{\mathcal{S}} \setminus \{\emptyset\}$ minimizing $\mathbb{E}[|\mathcal{C}_{1-\alpha}(X)|]$ subject to $\mathbb{P}(y^* \in \mathcal{C}_{1-\alpha}(X)) \ge 1 - \alpha$.
+
+\subsection{Scale-Invariant Symptom-Deconfounded Scorer}
+For each non-constant metric $m \in \mathcal{M}_s$, NSigma normalizes post-fault deviations by the pre-fault standard deviation $\sigma_{s,m}$, whereas BARO~\cite{pham2024baro} divides by $\mathrm{IQR}_{s,m} = q_{75} - q_{25}$ on pre-fault samples $\mathbf{x}^{\mathrm{pre}}_{s,m}$. Because discrete socket, error, and disk series often have $\mathrm{IQR}_{s,m} = 0$ prior to fault injection, Topo-Hybrid uses a unit-invariant multi-quantile scale estimator:
+\begin{equation}
+\tilde{\sigma}_{s,m} = \max\!\big(\tfrac{\mathrm{IQR}_{s,m}}{1.349},\tfrac{q_{90}-q_{10}}{2.563},\sigma^{\mathrm{trim}}_{s,m},0.5\sigma_{s,m},\epsilon|\mu_{s,m}|+\epsilon_0\big),
+\label{eq:scale}
+\end{equation}
+where $q_p$ is the $p$-th pre-fault percentile, $\sigma^{\mathrm{trim}}_{s,m}$ is the standard deviation over $[q_{10}, q_{90}]$, $\mu_{s,m}$ is the pre-fault mean, $\epsilon = 10^{-3}$ filters sub-$0.1\%$ idle memory jitter, and $\epsilon_0 = 10^{-6}$. Multiplying a metric by $c > 0$ scales numerator shifts and $\tilde{\sigma}_{s,m}$ equally (up to $\epsilon_0$). With $\Delta\mu_{s,m} = |\mu^{\mathrm{post}}_{s,m} - \mu_{s,m}|$ and $\Delta q_{90} = |q^{\mathrm{post}}_{90} - q_{90}|$, each metric is scored as
+\begin{equation}
+z_{s,m} = \tilde{\sigma}_{s,m}^{-1}\big(0.45\Delta\mu_{s,m} + 0.35\Delta q_{90} + 0.20(q^{\mathrm{post}}_{98} - q_{90})_+\big),
+\label{eq:zscore}
+\end{equation}
+where $(a)_+ = \max(0, a)$ and \texttt{workload} columns are weighted by $1/3$. Service $s$ receives raw score $\tilde{S}_s = \max_{m \in \mathcal{M}_s} z_{s,m} + 0.15\bar{z}^{(2)}_s$, where $\bar{z}^{(2)}_s$ averages its top two metric scores.
+
+To suppress upstream RPC propagation without penalizing local resource faults, we divide $\mathcal{M}_s$ into resource metrics $\mathcal{M}^{\mathrm{res}}_s$ (\texttt{cpu}, \texttt{mem}, \texttt{diskio}, \texttt{load}, \texttt{socket}) and RPC metrics $\mathcal{M}^{\mathrm{rpc}}_s$ (\texttt{latency}, \texttt{error}, \texttt{workload}). Let $R^{\mathrm{res}}_s = \max_{m \in \mathcal{M}^{\mathrm{res}}_s} z_{s,m}$ and $R^{\mathrm{rpc}}_s = \max_{m \in \mathcal{M}^{\mathrm{rpc}}_s} z_{s,m}$, defining the RPC symptom ratio
+\begin{equation}
+\rho_s = \frac{R^{\mathrm{rpc}}_s}{R^{\mathrm{res}}_s + R^{\mathrm{rpc}}_s + \epsilon_0} \in [0, 1].
+\label{eq:rho}
+\end{equation}
+Let $\tau_s = \min\{t \in \mathcal{T}_{\mathrm{post}} : \exists m,\, |x_{s,m}(t) - q_{50}| > 3\tilde{\sigma}_{s,m}\}$ mark anomaly onset. If caller $u$ is RPC-dominated ($\rho_u > 0.65$) and calls an anomalous callee $v$ ($(u,v) \in \mathcal{E}$, $\tilde{S}_u, \tilde{S}_v > 3.5$, $\tau_v \le \tau_u$), we set $S_u = \tilde{S}_u(1 - \eta_{uv})$ (and scale $v$ by $1 + 0.08w_{uv}\rho_u$) with
+\begin{equation}
+\eta_{uv} = \min\!\left(0.28,\; 0.24\rho_u w_{uv}\min\!\left(\tilde{S}_v / \tilde{S}_u,\, 1.5\right)\right),
+\label{eq:deconfound}
+\end{equation}
+using $1 - 0.16\rho_u$ when $\mathcal{E}=\emptyset$ if a resource-dominated peer $v$ ($R^{\mathrm{res}}_v > R^{\mathrm{res}}_u$, $\tau_v < \tau_u$) has lag-$1$ correlation above $0.60$. Component scores $\{S_s\}_{s \in \mathcal{S}}$ convert to weights via log-softmax:
+\begin{equation}
+\hat{p}(s \mid X) = \frac{\exp\!\big(\beta (r_s - r_{\max}) / \delta(r)\big)}{\sum_{k \in \mathcal{S}} \exp\!\big(\beta (r_k - r_{\max}) / \delta(r)\big)},
+\label{eq:softmax}
+\end{equation}
+where $r_s = \ln(1 + S_s)$, $r_{\max} = \max_{j \in \mathcal{S}} r_j$, $\delta(r) = \max(\mathrm{IQR}(r), \mathrm{std}(r), \epsilon_0)$, and $\beta = 2.2$.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_coverage_pareto.pdf}
+\vspace{-5pt}
+\caption{Evaluation on $645$ RCAEval incidents ($\alpha=0.10$, target $90\%$). (a)~Conformal-RCA (LAC and RAPS) meets $\ge 90\%$ finite-sample coverage on every suite, whereas Point Top-$1$ and Uncalibrated Softmax-$90$ fall below target on $64$-service \texttt{RE1-TT} ($88.3\%$) and $68$-service \texttt{RE2-TT} ($87.0\%$). (b)~Wrapping four distinct base scorers (BARO, MicroRCA PageRank, NSigma, and Topo-Hybrid) yields $>93\%$ coverage across all $645$ cases, with Topo-Hybrid giving the smallest mean set size $|\mathcal{C}|=3.56$.}
+\label{fig:coverage_pareto}
+\vspace{-6pt}
+\end{figure*}
+
+\section{Split and Online Adaptive Conformal-RCA}
+\subsection{Model-Agnostic Split Conformal Localization}
+Given $n$ labeled historical incidents $\mathcal{D}_{\mathrm{cal}} = \{(X_i, y_i^*)\}_{i=1}^n$, Conformal-RCA supports two nonconformity functions over $\hat{p}(\cdot \mid X)$. LAC~\cite{sadinle2019least} uses $s_{\mathrm{LAC}}(X, y) = 1 - \hat{p}(y \mid X)$ to minimize expected set cardinality when $\hat{p}$ is well calibrated. Letting $\pi_X$ order $\mathcal{S}$ by decreasing $\hat{p}(s \mid X)$ and $\mathrm{rank}(y; X)$ denote the position of $y$, deterministic RAPS~\cite{angelopoulos2021uncertainty} adds a linear rank penalty beyond $k_{\mathrm{reg}}$ with weight $\lambda_{\mathrm{reg}} > 0$:
+\begin{equation}
+\begin{aligned}
+s_{\mathrm{RAPS}}(X, y) &= \sum_{j=1}^{\mathrm{rank}(y; X)} \hat{p}(\pi_X(j) \mid X) \\[-2pt]
+&\quad + \lambda_{\mathrm{reg}}\big(\mathrm{rank}(y; X) - k_{\mathrm{reg}}\big)_+.
+\end{aligned}
+\label{eq:raps}
+\end{equation}
+
+Let $s_{(1)} \le \dots \le s_{(n)}$ be the order statistics of $\{s(X_i, y_i^*)\}_{i=1}^n$, and set $m = \lceil (n + 1)(1 - \alpha) \rceil$. Define $\hat{q}_{1-\alpha} = s_{(m)}$ if $m \le n$ and $+\infty$ if $m > n$. With $\hat{y}_1(X) = \pi_X(1)$, Conformal-RCA outputs
+\begin{equation}
+\mathcal{C}_{1-\alpha}(X_{n+1}) = \big\{y \in \mathcal{S} : s(X_{n+1}, y) \le \hat{q}_{1-\alpha}\big\} \cup \big\{\hat{y}_1(X_{n+1})\big\}.
+\label{eq:pred_set}
+\end{equation}
+
+\begin{theorem}[Finite-Sample Root-Cause Coverage]
+\label{thm:coverage}
+If $\{(X_i, y_i^*)\}_{i=1}^{n+1}$ are exchangeable, then for any base scorer $\hat{p}(\cdot \mid X)$, any $s \in \{s_{\mathrm{LAC}}, s_{\mathrm{RAPS}}\}$, and any $\alpha \in (0, 1)$, $\mathcal{C}_{1-\alpha}(X_{n+1})$ in~\eqref{eq:pred_set} is non-empty and satisfies
+\begin{equation}
+\mathbb{P}\!\left(y_{n+1}^* \in \mathcal{C}_{1-\alpha}(X_{n+1})\right) \ge 1 - \alpha.
+\label{eq:thm_bound}
+\end{equation}
+\end{theorem}
+\begin{IEEEproof}
+If $m > n$, $\hat{q}_{1-\alpha} = +\infty$ yields $\mathcal{C}_{1-\alpha}(X_{n+1}) = \mathcal{S}$ and coverage $1$. For $1 \le m \le n$, exchangeability of $\{(X_i, y_i^*)\}_{i=1}^{n+1}$ implies exchangeability of $(s_1, \dots, s_{n+1})$. Breaking ties conservatively, the rank of $s_{n+1}$ among $\{s_1, \dots, s_{n+1}\}$ is stochastically dominated by the discrete uniform distribution on $\{1, \dots, n+1\}$~\cite{vovk2005algorithmic,lei2018distribution}, so $\mathbb{P}(s_{n+1} \le s_{(m)}) \ge \frac{m}{n+1} \ge 1 - \alpha$. Inclusion $\{y : s(X_{n+1}, y) \le \hat{q}_{1-\alpha}\} \subseteq \mathcal{C}_{1-\alpha}(X_{n+1})$ gives~\eqref{eq:thm_bound}.
+\end{IEEEproof}
+
+\subsection{Online ACI Under Cross-System and Fault-Regime Drift}
+Exchangeability breaks when a threshold fitted on a small service mesh ($K_{\mathrm{src}} = 11$) is applied zero-shot to a large enterprise topology ($K_{\mathrm{tgt}} \in [64, 68]$), or when fault traffic shifts from compute/storage contention to network transport failures. Because the normalizing sum in~\eqref{eq:softmax} grows with $K$, static source thresholds under-cover on larger target meshes.
+
+Following Gibbs and Cand\`es~\cite{gibbs2021adaptive}, Conformal-RCA updates an effective miscoverage parameter $\alpha_t$ online across incidents $t = 1, \dots, T$ ($\alpha_1 = \alpha$, step size $\gamma > 0$). At step $t$, threshold $q_t = Q_{\mathrm{cal}}(1 - \alpha_t)$ sets $q_t = +\infty$ ($\mathcal{C}_t = \mathcal{S}$) whenever $\alpha_t \le 0$, interpolates $[s_{(n)}, u_{\max}]$ on $0 < \alpha_t < \frac{1}{n+1}$, and outputs $\{\hat{y}_1(X_t)\}$ if $\alpha_t \ge 1$. After post-mortem verification of $y_t^*$ yields $\mathrm{err}_t = \mathbb{I}\{y_t^* \notin \mathcal{C}_{1-\alpha_t}(X_t)\}$, we update
+\begin{equation}
+\alpha_{t+1} = \min\!\big(\alpha_t + \gamma(\alpha - \mathrm{err}_t),\; 1 + \gamma\alpha\big).
+\label{eq:aci}
+\end{equation}
+
+\begin{proposition}[Deterministic Finite-Horizon Drift Bound]
+\label{prop:aci}
+For any non-exchangeable sequence $\{(X_t, y_t^*)\}_{t=1}^T$, $\gamma > 0$, and $\alpha_1 = \alpha \in (0, 1)$, recursion~\eqref{eq:aci} keeps $\alpha_t \in [-\gamma(1-\alpha),\, 1 + \gamma\alpha]$ for all $t \ge 1$ and satisfies
+\begin{equation}
+\frac{1}{T}\sum_{t=1}^T \mathbb{I}\!\left\{y_t^* \in \mathcal{C}_{1-\alpha_t}(X_t)\right\} \ge (1 - \alpha) - \frac{\alpha + \gamma(1 - \alpha)}{\gamma T}.
+\label{eq:aci_bound}
+\end{equation}
+\end{proposition}
+\begin{IEEEproof}
+From~\eqref{eq:aci}, $\alpha_t \le 1 + \gamma\alpha$. Whenever $\alpha_t \le 0$, $q_t = +\infty$ gives $\mathcal{C}_{1-\alpha_t}(X_t) = \mathcal{S}$ and $\mathrm{err}_t = 0$, so $\alpha_{t+1} = \alpha_t + \gamma\alpha > \alpha_t$; for $\alpha_t > 0$, $\alpha_{t+1} \ge \alpha_t - \gamma(1-\alpha) > -\gamma(1-\alpha)$. Summing $\alpha_{t+1} - \alpha_t \le \gamma(\alpha - \mathrm{err}_t)$ over $t=1,\dots,T$ gives $\gamma\sum_{t=1}^T \mathrm{err}_t \le \gamma T\alpha + \alpha_1 - \alpha_{T+1} \le \gamma T\alpha + \alpha + \gamma(1-\alpha)$, proving~\eqref{eq:aci_bound}.
+\end{IEEEproof}
+
+\begin{table*}[t]
+\centering
+\caption{Base Scorer Ranking and Split Conformal-RCA Set Localization Across All $645$ Real Incidents ($50$ Random $50/50$ Splits)}
+\label{tab:main_benchmark}
+\footnotesize
+\setlength{\tabcolsep}{1.8pt}
+\renewcommand{\arraystretch}{1.04}
+\begin{tabular}{@{}l c c ccc cccc cc@{}}
+\toprule
+& & & \multicolumn{3}{c}{\textbf{Base Scorer Top-1 ($\mathrm{AC@1}$)}} & \multicolumn{4}{c}{\textbf{Target $1-\alpha = 90.0\%$ ($\alpha=0.10$, Cov.\,/\,$|\mathcal{C}|$)}} & \multicolumn{2}{c}{\textbf{Target $95.0\%$ ($\alpha=0.05$)}} \\
+\cmidrule(lr){4-6} \cmidrule(lr){7-10} \cmidrule(l){11-12}
+\textbf{Suite} & \textbf{Cases} & $K$ & NSigma & BARO~\cite{pham2024baro} & \textbf{Topo-Hyb.} & Fixed Top-3 & Uncal.\ Soft. & \textbf{CP-LAC} & \textbf{CP-RAPS} & Uncal.\ Soft. & \textbf{CP-RAPS} \\
+\midrule
+\texttt{RE1-OB} & 125 & 11 & 76.0\% & 68.0\% & \textbf{76.0\%} & 95.1\%\,/\,3.00 & 98.7\%\,/\,2.42 & \textbf{92.9\%\,/\,1.77} & 97.8\%\,/\,2.74 & 98.7\%\,/\,3.07 & \textbf{98.0\%\,/\,3.03} \\
+\texttt{RE1-SS} & 125 & 15 & 79.2\% & 76.8\% & \textbf{90.4\%} & 100\%\,/\,3.00 & 96.2\%\,/\,2.10 & \textbf{94.1\%\,/\,1.43} & 98.2\%\,/\,2.47 & 96.9\%\,/\,2.73 & \textbf{98.4\%\,/\,2.60} \\
+\texttt{RE2-OB} & 90  & 11 & 82.2\% & 82.2\% & \textbf{87.8\%} & 97.6\%\,/\,3.00 & 100\%\,/\,3.09 & \textbf{96.4\%\,/\,1.47} & 100\%\,/\,3.16 & 100\%\,/\,3.81 & \textbf{100\%\,/\,3.21} \\
+\texttt{RE2-SS} & 90  & 15 & 77.8\% & 75.6\% & \textbf{90.0\%} & 99.0\%\,/\,3.00 & 99.0\%\,/\,2.71 & \textbf{96.8\%\,/\,1.57} & 99.0\%\,/\,2.82 & 99.0\%\,/\,3.44 & \textbf{99.0\%\,/\,3.44} \\
+\midrule
+\texttt{RE1-TT} & 125 & 64 & \textbf{55.2\%} & 44.0\% & 53.6\% & \underline{88.8\%}\,/\,3.00 & \underline{88.3\%}\,/\,4.16 & 92.8\%\,/\,4.75 & \textbf{93.5\%\,/\,4.31} & \underline{91.9\%}\,/\,5.83 & \textbf{97.1\%\,/\,5.57} \\
+\texttt{RE2-TT} & 90  & 68 & 44.4\% & 40.0\% & \textbf{62.2\%} & \underline{87.6\%}\,/\,3.00 & \underline{87.0\%}\,/\,7.16 & 94.2\%\,/\,11.46 & \textbf{93.8\%\,/\,8.02} & \underline{87.0\%}\,/\,9.74 & \textbf{98.1\%\,/\,18.86} \\
+\midrule
+\textbf{All 645} & \textbf{645} & 11--68 & 69.3\% & 64.2\% & \textbf{76.1\%} & 94.7\%\,/\,3.00 & 94.8\%\,/\,3.49 & \textbf{94.3\%\,/\,3.56} & \textbf{97.0\%\,/\,3.80} & 95.6\%\,/\,4.62 & \textbf{98.3\%\,/\,5.73} \\
+\bottomrule
+\end{tabular}
+\vspace{1pt}
+\begin{flushleft}
+\scriptsize{Note: Underlined entries (\underline{88.3\%}, \underline{87.0\%}, \underline{91.9\%}) violate $1-\alpha$ coverage on \emph{Train Ticket}. On $50/50$ splits, Point Top-$1$ averages $76.4\%$ coverage ($53.8\%$ \texttt{RE1-TT}, $63.1\%$ \texttt{RE2-TT}); Fixed Top-$5$ averages $98.3\%$ overall but violates $95\%$ on \texttt{RE2-TT} ($93.6\%$).}
+\end{flushleft}
+\vspace{-9pt}
+\end{table*}
+
+\section{Empirical Evaluation}
+\subsection{Experimental Setup and Baselines}
+We evaluate all $645$ Kubernetes fault-injection cases in RE1 ($375$ metric-only) and RE2 ($270$ multimodal) from RCAEval~\cite{pham2025rcaeval}: \emph{Online Boutique} (\texttt{RE1-OB}, \texttt{RE2-OB}; $K=11$), \emph{Sock Shop} (\texttt{RE1-SS}, \texttt{RE2-SS}; $K=15$), and \emph{Train Ticket}~\cite{zhou2021trainticket} (\texttt{RE1-TT}, $K=64$; \texttt{RE2-TT}, $K=68$). Injected faults cover \texttt{cpu}, \texttt{mem}, \texttt{disk}, \texttt{delay}, and \texttt{loss} in RE1 plus \texttt{socket} exhaustion in RE2, with call graphs $\mathcal{E}$ from sampled OpenTelemetry traces on \texttt{RE2-OB} and \texttt{RE2-TT}. Four base scorers (NSigma, unit-safe BARO~\cite{pham2024baro}, Personalized PageRank MicroRCA~\cite{wu2020microrca}, and Topo-Hybrid) are paired with Point Top-$1$, Fixed Top-$3$/Top-$5$, Uncalibrated Softmax, Split Conformal-RCA (LAC and RAPS, $k_{\mathrm{reg}}=2, \lambda_{\mathrm{reg}}=0.02$, $50$ random $50/50$ splits), and Online ACI ($\gamma=0.035$ at $\alpha=0.10$; $\gamma=0.025$ at $\alpha=0.05$, $50$ stream permutations) on one Apple Silicon CPU core.
+
+\subsection{Point Ranking and Finite-Sample Conformal Validity}
+In Table~\ref{tab:main_benchmark}, Topo-Hybrid reaches $76.1\%$ $\mathrm{AC@1}$, the highest $\mathrm{AC@3}$ ($94.7\%$), and the highest $\mathrm{Avg@5}$ ($0.910$) across all $645$ cases, improving over BARO ($64.2\%$ $\mathrm{AC@1}$, $89.3\%$ $\mathrm{AC@3}$) and NSigma ($69.3\%$ $\mathrm{AC@1}$), and outperforming MicroRCA ($77.4\%$ $\mathrm{AC@1}$, $91.6\%$ $\mathrm{AC@3}$, $0.893$ $\mathrm{Avg@5}$) in tail rank accuracy through zero-IQR multi-quantile scaling ($80.0\%$ $\mathrm{AC@1}$ on RE2; $62.2\%$ on \texttt{RE2-TT}).
+
+Point Top-$1$ still misses $36.9\%$--$46.2\%$ of faults on \emph{Train Ticket}. In Fig.~\ref{fig:coverage_pareto}(a) and Table~\ref{tab:main_benchmark}, Uncalibrated Softmax over-covers on $11$--$15$-service suites ($96.2\%$--$100\%$) but falls short on large meshes, dropping to $88.3\%$ (\texttt{RE1-TT}) and $87.0\%$ (\texttt{RE2-TT}) at $\alpha=0.10$, and to $91.9\%$ and $87.0\%$ at $\alpha=0.05$. Split Conformal-RCA satisfies Theorem~\ref{thm:coverage} on every suite at $\alpha=0.10$ ($92.8\%$--$96.8\%$ LAC; $93.5\%$--$100\%$ RAPS) and $\alpha=0.05$ ($96.8\%$--$98.3\%$ LAC; $97.1\%$--$100\%$ RAPS). Comparing LAC and RAPS shows a clear scale trade-off: on $11$--$15$-service systems, LAC gives $1.43$--$1.77$ candidates ($56.3\%$--$70.7\%$ singletons, pruning $83.9\%$--$90.4\%$ of services), whereas on $64$--$68$-service \emph{Train Ticket}, RAPS rank penalties limit multi-hop tail spread, reducing mean set size at $\alpha=0.10$ from $4.75$ to $4.31$ on \texttt{RE1-TT} ($93.3\%$ pruned) and from $11.46$ to $8.02$ on \texttt{RE2-TT} ($88.2\%$ pruned, $-30.0\%$ vs.\ LAC). Fig.~\ref{fig:coverage_pareto}(b) confirms model-agnostic coverage across statistical and graph scorers: wrapping BARO, MicroRCA, NSigma, and Topo-Hybrid with LAC ($\alpha=0.10$) yields $93.5\%$, $93.9\%$, $93.5\%$, and $94.3\%$ coverage, while Topo-Hybrid produces the smallest sets ($3.56$ vs.\ $4.32$ MicroRCA and $5.02$ BARO; $-17.6\%$ and $-29.1\%$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_aci_shift.pdf}
+\vspace{-6pt}
+\caption{Online ACI under telemetry drift ($\alpha=0.10$). Top: Cumulative coverage and $\alpha_t$ across $215$ \emph{Train Ticket} ($64$--$68$-service) incidents calibrated zero-shot on $11$-service \emph{Online Boutique}. Bottom: Coverage recovery across architecture and fault-regime shifts.}
+\label{fig:aci_shift}
+\vspace{-6pt}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Zero-Shot Distribution Shift Recovery via Online ACI ($50$ Runs)}
+\label{tab:shift_aci}
+\footnotesize
+\setlength{\tabcolsep}{1.2pt}
+\renewcommand{\arraystretch}{1.04}
+\begin{tabular}{@{}l c cc cc@{}}
+\toprule
+\textbf{Shift Regime} & \textbf{Tgt.} & \multicolumn{2}{c}{\textbf{Static CP}} & \multicolumn{2}{c}{\textbf{Online ACI (Ours)}} \\
+\cmidrule(lr){3-4} \cmidrule(l){5-6}
+(Source $\to$ Target) & $1{-}\alpha$ & Cov. & $|\mathcal{C}|$ & Cov.\ ($\pm$sd) & $|\mathcal{C}|$ (Pruned) \\
+\midrule
+\texttt{OB}$\to$\texttt{TT} (\texttt{RE1}, $11{\to}64$) & 90\% & \underline{78.4\%} & 2.17 & \textbf{88.5}$\pm$0.6\% & 6.38 (90.0\%) \\
+\texttt{OB}$\to$\texttt{TT} (All, $11{\to}68$) & 90\% & \underline{68.8\%} & 1.57 & \textbf{89.0}$\pm$0.3\% & 15.80 (75.9\%) \\
+\texttt{OB}$\to$\texttt{TT} (All, $11{\to}68$) & 95\% & \underline{79.1\%} & 2.13 & \textbf{94.3}$\pm$0.3\% & 22.60 (65.6\%) \\
+Res$\to$Net (\texttt{TT}, $120{/}95$) & 90\% & \underline{87.4\%} & 4.75 & \textbf{88.4}$\pm$0.8\% & 7.41 (88.8\%) \\
+Res$\to$Net (All, $360{/}285$) & 90\% & \underline{80.0\%} & 1.94 & \textbf{89.4}$\pm$0.3\% & 4.43 (85.5\%) \\
+\bottomrule
+\end{tabular}
+\vspace{-8pt}
+\end{table}
+
+\subsection{Zero-Shot Distribution Shift and Runtime Overhead}
+Fig.~\ref{fig:aci_shift} and Table~\ref{tab:shift_aci} test non-exchangeable deployment shifts. Calibrated only on $11$-service \emph{Online Boutique} ($215$ cases) and evaluated zero-shot on $64$--$68$-service \emph{Train Ticket} ($215$ cases), Static CP drops to $68.8\%$ coverage at $\alpha=0.10$ ($78.4\%$ on \texttt{RE1-OB}$\to$\texttt{RE1-TT}) and $79.1\%$ at $\alpha=0.05$. Online ACI adjusts $\alpha_t$ online, recovering $89.0\% \pm 0.3\%$ coverage at $\alpha=0.10$ ($88.5\%$ on \texttt{RE1-TT}, pruning $90.0\%$ of services) and $94.3\% \pm 0.3\%$ at $\alpha=0.05$; when post-mortem labels arrive with a delay of $d=5$ or $d=10$ incidents, Online ACI still retains $89.0\% \pm 0.4\%$ and $88.8\% \pm 0.7\%$ coverage. Under cross-fault shift from $360$ compute/storage faults to $285$ network/transport faults, Static CP falls to $80.0\%$, whereas Online ACI recovers $89.4\% \pm 0.3\%$ coverage with $4.43$ candidates ($85.5\%$ pruned). Single-incident scoring and set construction take $11.84$~ms median latency ($p_{95} = 59.44$~ms, $p_{99} = 65.67$~ms) and $3.73$~MiB median peak memory ($p_{99} = 17.96$~MiB) in our offline \texttt{conformal-rca} CLI.
+
+\section{Conclusion}
+Conformal-RCA wraps microservice anomaly scorers in compact root-cause confidence sets with finite-sample coverage guarantees. Combining unit-invariant symptom-deconfounded telemetry scoring with LAC/RAPS calibration and Online ACI drift adaptation meets $90\%$ and $95\%$ coverage targets across $645$ Kubernetes failures up to $68$ services in $11.84$~ms median latency while recovering coverage across topology, fault, and delayed-feedback shifts. Bounded candidate sets improve post-incident triage reliability in cloud-native critical infrastructure spanning financial clearing, healthcare information networks, and public-cloud service meshes.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

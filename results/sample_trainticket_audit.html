@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conformal-RCA Audit Report - re1tt_ts-order-service_cpu_1</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --border: #e2e8f0;
+    --accent: #0f4c81;
+    --accent-soft: #e0f2fe;
+    --ok-bg: #dcfce7;
+    --ok-ink: #166534;
+    --prune-bg: #f1f5f9;
+    --prune-ink: #64748b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 18px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .container { max-width: 1060px; margin: 0 auto; }
+  header {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 16px;
+  }
+  h1 { margin: 0 0 6px 0; font-size: 19px; }
+  .subtitle { margin: 0; font-size: 13px; color: var(--muted); }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .kpi-value { font-size: 22px; font-weight: 700; color: var(--accent); margin-top: 4px; }
+  .kpi-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+  }
+  .panel h2 { margin: 0 0 10px 0; font-size: 15px; }
+  .chip {
+    display: inline-block;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin: 3px 6px 3px 0;
+    border: 1px solid #bae6fd;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--muted); background: #f8fafc;
+  }
+  .row-in { background: #f0f9ff; font-weight: 500; }
+  .row-out { color: var(--muted); }
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .badge-in { background: var(--ok-bg); color: var(--ok-ink); }
+  .badge-out { background: var(--prune-bg); color: var(--prune-ink); }
+  .prob-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
+  .prob-bar { height: 8px; background: var(--accent); border-radius: 4px; min-width: 2px; }
+  footer { font-size: 12px; color: var(--muted); text-align: center; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Conformal-RCA Post-Incident Diagnostic Report</h1>
+    <p class="subtitle">
+      Incident: <strong>re1tt_ts-order-service_cpu_1</strong> &nbsp;|&nbsp;
+      Onset Timestamp: <code>1692569339</code> &nbsp;|&nbsp;
+      Scorer: <code>topo_hybrid</code> &nbsp;|&nbsp;
+      Method: <code>LAC</code> (Split Conformal)
+    </p>
+  </header>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Target Coverage</div>
+      <div class="kpi-value">90.0%</div>
+      <div class="kpi-note">&alpha; = 0.10, q&#770; = 0.9350</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Confidence Set |C|</div>
+      <div class="kpi-value">3 / 64</div>
+      <div class="kpi-note">Candidate services retained</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Services Pruned</div>
+      <div class="kpi-value">95.3%</div>
+      <div class="kpi-note">+40.0% vs. Top-5</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Compute Time</div>
+      <div class="kpi-value">52.93 ms</div>
+      <div class="kpi-note">Local offline execution</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Confidence Set C<sub>1&minus;&alpha;</sub></h2>
+    <div><span class="chip">ts-order-service</span> <span class="chip">ts-auth-mongo</span> <span class="chip">ts-preserve-service</span></div>
+  </div>
+
+  <div class="panel">
+    <h2>Service Scores and Conformal Filtering</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Service</th>
+          <th>Status</th>
+          <th>Weight p&#770;(s|X)</th>
+          <th>1 &minus; p&#770;(s|X)</th>
+          <th>Score</th>
+          <th>RPC Ratio &rho;</th>
+          <th>Top Metric</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="row-in"><td>#1</td><td><code>ts-order-service</code></td><td><span class="badge badge-in">IN CONFIDENCE SET</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:50.3%"></div><span>50.25%</span></div></td><td>0.4975</td><td>62.56</td><td>0.57</td><td><code>ts-order-service_latency-90</code></td></tr>
+<tr class="row-in"><td>#2</td><td><code>ts-auth-mongo</code></td><td><span class="badge badge-in">IN CONFIDENCE SET</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:14.6%"></div><span>14.63%</span></div></td><td>0.8537</td><td>33.90</td><td>0.00</td><td><code>ts-auth-mongo_mem</code></td></tr>
+<tr class="row-in"><td>#3</td><td><code>ts-preserve-service</code></td><td><span class="badge badge-in">IN CONFIDENCE SET</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:6.6%"></div><span>6.64%</span></div></td><td>0.9336</td><td>22.79</td><td>0.03</td><td><code>ts-preserve-service_mem</code></td></tr>
+<tr class="row-out"><td>#4</td><td><code>ts-auth-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:4.2%"></div><span>4.16%</span></div></td><td>0.9584</td><td>17.95</td><td>0.06</td><td><code>ts-auth-service_mem</code></td></tr>
+<tr class="row-out"><td>#5</td><td><code>ts-config-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:3.9%"></div><span>3.92%</span></div></td><td>0.9608</td><td>17.42</td><td>0.11</td><td><code>ts-config-service_mem</code></td></tr>
+<tr class="row-out"><td>#6</td><td><code>ts-food-map-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:3.7%"></div><span>3.74%</span></div></td><td>0.9626</td><td>17.01</td><td>0.03</td><td><code>ts-food-map-service_cpu</code></td></tr>
+<tr class="row-out"><td>#7</td><td><code>ts-price-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:3.3%"></div><span>3.27%</span></div></td><td>0.9673</td><td>15.85</td><td>0.00</td><td><code>ts-price-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#8</td><td><code>ts-order-other-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.5%"></div><span>2.48%</span></div></td><td>0.9752</td><td>13.73</td><td>0.00</td><td><code>ts-order-other-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#9</td><td><code>ts-order-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>1.12%</span></div></td><td>0.9888</td><td>9.02</td><td>0.00</td><td><code>ts-order-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#10</td><td><code>ts-travel-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>1.01%</span></div></td><td>0.9899</td><td>8.52</td><td>0.14</td><td><code>ts-travel-service_mem</code></td></tr>
+<tr class="row-out"><td>#11</td><td><code>ts-ui-dashboard</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.84%</span></div></td><td>0.9916</td><td>7.70</td><td>0.07</td><td><code>ts-ui-dashboard_mem</code></td></tr>
+<tr class="row-out"><td>#12</td><td><code>ts-news-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.64%</span></div></td><td>0.9936</td><td>6.63</td><td>0.00</td><td><code>ts-news-service_mem</code></td></tr>
+<tr class="row-out"><td>#13</td><td><code>ts-user-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.58%</span></div></td><td>0.9942</td><td>6.31</td><td>0.81</td><td><code>ts-user-service_latency-90</code></td></tr>
+<tr class="row-out"><td>#14</td><td><code>ts-consign-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.58%</span></div></td><td>0.9942</td><td>6.28</td><td>0.09</td><td><code>ts-consign-service_mem</code></td></tr>
+<tr class="row-out"><td>#15</td><td><code>ts-consign-price-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.53%</span></div></td><td>0.9947</td><td>5.97</td><td>0.66</td><td><code>ts-consign-price-service_latency-90</code></td></tr>
+<tr class="row-out"><td>#16</td><td><code>ts-payment-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.53%</span></div></td><td>0.9947</td><td>5.94</td><td>0.20</td><td><code>ts-payment-service_mem</code></td></tr>
+<tr class="row-out"><td>#17</td><td><code>ts-travel2-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.48%</span></div></td><td>0.9952</td><td>5.61</td><td>0.13</td><td><code>ts-travel2-service_mem</code></td></tr>
+<tr class="row-out"><td>#18</td><td><code>ts-seat-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.42%</span></div></td><td>0.9958</td><td>5.23</td><td>0.18</td><td><code>ts-seat-service_mem</code></td></tr>
+<tr class="row-out"><td>#19</td><td><code>ts-travel-plan-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.42%</span></div></td><td>0.9958</td><td>5.21</td><td>0.00</td><td><code>ts-travel-plan-service_cpu</code></td></tr>
+<tr class="row-out"><td>#20</td><td><code>ts-config-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.28%</span></div></td><td>0.9972</td><td>4.10</td><td>0.00</td><td><code>ts-config-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#21</td><td><code>ts-voucher-mysql</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.28%</span></div></td><td>0.9972</td><td>4.08</td><td>0.00</td><td><code>ts-voucher-mysql_cpu</code></td></tr>
+<tr class="row-out"><td>#22</td><td><code>ts-order-other-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.20%</span></div></td><td>0.9980</td><td>3.33</td><td>0.14</td><td><code>ts-order-other-service_cpu</code></td></tr>
+<tr class="row-out"><td>#23</td><td><code>ts-admin-basic-info-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.19%</span></div></td><td>0.9981</td><td>3.18</td><td>0.67</td><td><code>ts-admin-basic-info-service_latency-50</code></td></tr>
+<tr class="row-out"><td>#24</td><td><code>ts-ticket-office-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.17%</span></div></td><td>0.9983</td><td>2.99</td><td>0.00</td><td><code>ts-ticket-office-service_mem</code></td></tr>
+<tr class="row-out"><td>#25</td><td><code>ts-station-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.17%</span></div></td><td>0.9983</td><td>2.96</td><td>0.25</td><td><code>ts-station-service_mem</code></td></tr>
+<tr class="row-out"><td>#26</td><td><code>ts-ticketinfo-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.16%</span></div></td><td>0.9984</td><td>2.94</td><td>0.29</td><td><code>ts-ticketinfo-service_mem</code></td></tr>
+<tr class="row-out"><td>#27</td><td><code>ts-admin-travel-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.13%</span></div></td><td>0.9987</td><td>2.57</td><td>0.25</td><td><code>ts-admin-travel-service_cpu</code></td></tr>
+<tr class="row-out"><td>#28</td><td><code>ts-food-map-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.11%</span></div></td><td>0.9989</td><td>2.32</td><td>0.00</td><td><code>ts-food-map-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#29</td><td><code>ts-assurance-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.11%</span></div></td><td>0.9989</td><td>2.22</td><td>0.00</td><td><code>ts-assurance-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#30</td><td><code>ts-assurance-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.10%</span></div></td><td>0.9990</td><td>2.12</td><td>0.56</td><td><code>ts-assurance-service_latency-50</code></td></tr>
+<tr class="row-out"><td>#31</td><td><code>ts-station-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.10%</span></div></td><td>0.9990</td><td>2.10</td><td>0.00</td><td><code>ts-station-mongo_cpu</code></td></tr>
+<tr class="row-out"><td>#32</td><td><code>ts-inside-payment-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.10%</span></div></td><td>0.9990</td><td>2.08</td><td>0.33</td><td><code>ts-inside-payment-service_mem</code></td></tr>
+<tr class="row-out"><td>#33</td><td><code>ts-notification-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.10%</span></div></td><td>0.9990</td><td>2.05</td><td>0.35</td><td><code>ts-notification-service_mem</code></td></tr>
+<tr class="row-out"><td>#34</td><td><code>ts-travel-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.09%</span></div></td><td>0.9991</td><td>1.92</td><td>0.00</td><td><code>ts-travel-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#35</td><td><code>ts-food-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.09%</span></div></td><td>0.9991</td><td>1.88</td><td>0.00</td><td><code>ts-food-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#36</td><td><code>ts-admin-order-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.09%</span></div></td><td>0.9991</td><td>1.87</td><td>0.00</td><td><code>ts-admin-order-service_cpu</code></td></tr>
+<tr class="row-out"><td>#37</td><td><code>ts-security-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.08%</span></div></td><td>0.9992</td><td>1.86</td><td>0.44</td><td><code>ts-security-service_mem</code></td></tr>
+<tr class="row-out"><td>#38</td><td><code>ts-payment-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.08%</span></div></td><td>0.9992</td><td>1.86</td><td>0.00</td><td><code>ts-payment-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#39</td><td><code>ts-train-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.08%</span></div></td><td>0.9992</td><td>1.84</td><td>0.00</td><td><code>ts-train-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#40</td><td><code>ts-food-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.08%</span></div></td><td>0.9992</td><td>1.71</td><td>0.74</td><td><code>ts-food-service_latency-90</code></td></tr>
+<tr class="row-out"><td>#41</td><td><code>ts-consign-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.07%</span></div></td><td>0.9993</td><td>1.61</td><td>0.00</td><td><code>ts-consign-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#42</td><td><code>ts-ticket-office-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.07%</span></div></td><td>0.9993</td><td>1.59</td><td>0.00</td><td><code>ts-ticket-office-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#43</td><td><code>ts-preserve-other-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.07%</span></div></td><td>0.9993</td><td>1.52</td><td>0.45</td><td><code>ts-preserve-other-service_mem</code></td></tr>
+<tr class="row-out"><td>#44</td><td><code>ts-contacts-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.06%</span></div></td><td>0.9994</td><td>1.46</td><td>0.41</td><td><code>ts-contacts-service_mem</code></td></tr>
+<tr class="row-out"><td>#45</td><td><code>ts-basic-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.06%</span></div></td><td>0.9994</td><td>1.44</td><td>0.50</td><td><code>ts-basic-service_mem</code></td></tr>
+<tr class="row-out"><td>#46</td><td><code>ts-contacts-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.06%</span></div></td><td>0.9994</td><td>1.39</td><td>0.00</td><td><code>ts-contacts-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#47</td><td><code>ts-route-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.06%</span></div></td><td>0.9994</td><td>1.37</td><td>0.00</td><td><code>ts-route-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#48</td><td><code>ts-route-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.06%</span></div></td><td>0.9994</td><td>1.32</td><td>0.74</td><td><code>ts-route-service_latency-50</code></td></tr>
+<tr class="row-out"><td>#49</td><td><code>ts-consign-price-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.05%</span></div></td><td>0.9995</td><td>1.24</td><td>0.00</td><td><code>ts-consign-price-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#50</td><td><code>ts-price-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.05%</span></div></td><td>0.9995</td><td>1.24</td><td>0.71</td><td><code>ts-price-service_latency-90</code></td></tr>
+<tr class="row-out"><td>#51</td><td><code>ts-user-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.05%</span></div></td><td>0.9995</td><td>1.17</td><td>0.00</td><td><code>ts-user-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#52</td><td><code>ts-train-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.04%</span></div></td><td>0.9996</td><td>1.05</td><td>0.71</td><td><code>ts-train-service_latency-50</code></td></tr>
+<tr class="row-out"><td>#53</td><td><code>ts-verification-code-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.04%</span></div></td><td>0.9996</td><td>0.88</td><td>0.00</td><td><code>ts-verification-code-service_cpu</code></td></tr>
+<tr class="row-out"><td>#54</td><td><code>ts-admin-user-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.04%</span></div></td><td>0.9996</td><td>0.87</td><td>0.00</td><td><code>ts-admin-user-service_cpu</code></td></tr>
+<tr class="row-out"><td>#55</td><td><code>ts-security-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.03%</span></div></td><td>0.9997</td><td>0.85</td><td>0.00</td><td><code>ts-security-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#56</td><td><code>ts-inside-payment-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.03%</span></div></td><td>0.9997</td><td>0.79</td><td>0.00</td><td><code>ts-inside-payment-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#57</td><td><code>ts-travel2-mongo</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.03%</span></div></td><td>0.9997</td><td>0.69</td><td>0.00</td><td><code>ts-travel2-mongo_mem</code></td></tr>
+<tr class="row-out"><td>#58</td><td><code>ts-avatar-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.03%</span></div></td><td>0.9997</td><td>0.68</td><td>0.00</td><td><code>ts-avatar-service_cpu</code></td></tr>
+<tr class="row-out"><td>#59</td><td><code>ts-admin-route-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.03%</span></div></td><td>0.9997</td><td>0.64</td><td>0.00</td><td><code>ts-admin-route-service_cpu</code></td></tr>
+<tr class="row-out"><td>#60</td><td><code>ts-cancel-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.02%</span></div></td><td>0.9998</td><td>0.44</td><td>0.00</td><td><code>ts-cancel-service_cpu</code></td></tr>
+<tr class="row-out"><td>#61</td><td><code>ts-route-plan-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.02%</span></div></td><td>0.9998</td><td>0.37</td><td>0.00</td><td><code>ts-route-plan-service_cpu</code></td></tr>
+<tr class="row-out"><td>#62</td><td><code>ts-execute-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.02%</span></div></td><td>0.9998</td><td>0.30</td><td>0.00</td><td><code>ts-execute-service_cpu</code></td></tr>
+<tr class="row-out"><td>#63</td><td><code>ts-rebook-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.02%</span></div></td><td>0.9998</td><td>0.28</td><td>0.00</td><td><code>ts-rebook-service_cpu</code></td></tr>
+<tr class="row-out"><td>#64</td><td><code>ts-voucher-service</code></td><td><span class="badge badge-out">PRUNED</span></td><td><div class="prob-wrap"><div class="prob-bar" style="width:2.0%"></div><span>0.01%</span></div></td><td>0.9999</td><td>0.13</td><td>0.00</td><td><code>ts-voucher-service_cpu</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    Generated offline by <code>conformal-rca</code>.
+  </footer>
+</div>
+</body>
+</html>
