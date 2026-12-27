@@ -1,6 +1,6 @@
 # conformal-rca
 
-`conformal-rca` wraps point-estimate microservice anomaly scorers with distribution-free conformal prediction to construct candidate root-cause sets with finite-sample coverage guarantees. It operates offline on exported CSV or Parquet metric snapshots and optional OpenTelemetry trace tables, supporting split calibration (LAC and RAPS) as well as online Adaptive Conformal Inference (ACI) under topology and fault-regime shifts.
+`conformal-rca` wraps point-estimate microservice anomaly scorers with distribution-free conformal prediction to construct candidate root-cause sets with finite-sample coverage guarantees. It operates offline on exported CSV or Parquet metric snapshots, OpenTelemetry trace tables, and container log exports, supporting split calibration (LAC and RAPS), modality-stratified Mondrian calibration, hierarchical service-by-mechanism Conformal Risk Control, and online Adaptive Conformal Inference (ACI) under topology and fault-regime shifts.
 
 ## Installation
 
@@ -46,46 +46,80 @@ conformal-rca audit \
 
 Supported `--scorer` options: `topo_hybrid` (default), `nsigma`, `baro`, and `microrca`. Supported `--method` options: `lac` (default) and `raps`.
 
+### Multimodal and Hierarchical Audit (`v0.2.0`)
+
+Audit exported metrics together with optional OpenTelemetry `traces.parquet` and container `logs.parquet` using `M2-Topo-Hybrid` and hierarchical `Service x Fault-Mechanism` Conformal Risk Control:
+
+```bash
+conformal-rca audit-multimodal \
+  --metrics data/rcaeval/re3ob_adservice_f3_1/metrics.parquet \
+  --traces data/rcaeval/re3ob_adservice_f3_1/traces.parquet \
+  --logs data/rcaeval/re3ob_adservice_f3_1/logs.parquet \
+  --inject-time 1731903960 \
+  --alpha 0.10 \
+  --html-report results/sample_multimodal_audit.html
+```
+
+Missing modalities (`traces` or `logs` omitted) are handled with automatic modality-mask detection (`M`, `M+L`, `M+T`, or `M+L+T`) and Mondrian-stratified calibration (`ModalityMondrianCalibrator`).
+
 ## Reproducing the RCAEval Experiments
 
 1. Download the public RCAEval RE1 (375 cases) and RE2 (270 cases) telemetry tables from Hugging Face:
    ```bash
    python scripts/download_rcaeval.py
    ```
-2. Run the 645-incident evaluation and write summary statistics to `results/rcaeval_645_results.json`:
+2. Run the 645-incident evaluation and hyperparameter sensitivity audit:
    ```bash
    python scripts/run_benchmark.py
+   python scripts/run_hyperparam_sensitivity.py
    ```
-3. Regenerate the PDF figures under `paper/figures/`:
+3. (Optional) Download full 735-case multimodal data (RE1 + RE2 + RE3), build the feature cache, and run the multimodal/hierarchical benchmark:
+   ```bash
+   python scripts/download_multimodal_data.py
+   python scripts/build_multimodal_cache.py
+   python scripts/run_multimodal_benchmark.py
+   ```
+4. Regenerate the PDF figures under `paper/figures/` and run the test suite:
    ```bash
    python paper/generate_figures.py
-   ```
-4. Run the test suite:
-   ```bash
    pytest
    ```
 
 ## Repository Layout
 
-- `src/conformal_rca/`: Python package (`scorers.py`, `conformal.py`, `report.py`, `cli.py`)
-- `tests/`: Unit and CLI tests
-- `scripts/`: Dataset fetch and 645-case benchmark scripts
-- `results/`: Benchmark output JSON and sample HTML diagnostic report
-- `paper/`: LaTeX source (`main.tex`, `references.bib`), figure script, and compiled 4-page PDF (`main.pdf`)
+- `src/conformal_rca/`: Python package (`scorers.py`, `conformal.py`, `multimodal.py`, `hierarchical.py`, `report.py`, `cli.py`)
+- `tests/`: Unit and CLI test suites
+- `scripts/`: Dataset downloaders, sensitivity audit, and 645/735-case benchmark scripts
+- `results/`: Benchmark output JSON and sample HTML diagnostic reports
+- `paper/`: 4-page *IEEE Networking Letters* LaTeX source (`main.tex`, `references.bib`), figure script, and compiled PDF (`main.pdf`)
 
 ## Citation
 
+Software package (MIT License, maintained by Peng Zhang):
+
 ```bibtex
-@article{zhang2026conformalrca,
+@software{zhang2026conformalrca_pkg,
   author  = {Zhang, Peng},
-  title   = {Distribution-Free Root-Cause Set Localization for Cloud-Native Microservices Under Telemetry Drift},
+  title   = {conformal-rca: Distribution-Free Root-Cause Set Localization for Cloud-Native Microservices},
+  version = {0.2.0},
   year    = {2026},
-  note    = {Manuscript and open-source software, \url{https://github.com/Kiwitwitter/conformal-rca}}
+  url     = {https://github.com/Kiwitwitter/conformal-rca}
 }
 ```
 
-## Author & Disclaimer
+Companion manuscript:
 
-Peng Zhang (Independent Researcher, `peng.padd@gmail.com`).
+```bibtex
+@article{zhang2026conformalrca,
+  author  = {Zhang, Peng and Liu, Chao},
+  title   = {Distribution-Free Root-Cause Set Localization for Cloud-Native Microservices Under Telemetry Drift},
+  year    = {2026},
+  note    = {Submitted to IEEE Networking Letters}
+}
+```
 
-This work was conducted independently outside of the author's employment without using any proprietary resources. Released under the MIT License.
+## Software Copyright & Disclaimer
+
+Software Copyright (c) 2026 Peng Zhang (Independent Researcher, `peng.padd@gmail.com`). Released under the MIT License.
+
+This work was conducted independently outside of the author's employment without using any proprietary resources.

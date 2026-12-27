@@ -22,6 +22,10 @@ def render_audit_html(
     symptom_ratio: Mapping[str, float] | None = None,
     latency_ms: float = 0.0,
     calibration_source: str = "Split Conformal",
+    modality_mask: str | None = None,
+    hierarchical_set: Sequence[tuple[str, str]] | None = None,
+    top_operations: Mapping[str, str] | None = None,
+    top_log_templates: Mapping[str, str] | None = None,
 ) -> str:
     n_total = len(probs)
     set_size = len(confidence_set)
@@ -40,6 +44,13 @@ def render_audit_html(
         nonconf = 1.0 - float(prob)
         top_m = html.escape(str(top_metric_per_service.get(svc, "-")))
         rho_val = float(symptom_ratio.get(svc, 0.0)) if symptom_ratio is not None else 0.0
+        extra_cells = ""
+        if top_operations is not None:
+            op_val = html.escape(str(top_operations.get(svc, "-")))
+            extra_cells += f"<td><code>{op_val}</code></td>"
+        if top_log_templates is not None:
+            tmpl_val = html.escape(str(top_log_templates.get(svc, "-"))[:80])
+            extra_cells += f"<td><code>{tmpl_val}</code></td>"
         bar_w = max(2.0, min(100.0, 100.0 * float(prob)))
         badge = (
             '<span class="badge badge-in">IN CONFIDENCE SET</span>'
@@ -60,11 +71,30 @@ def render_audit_html(
             f"<td>{raw_val:.2f}</td>"
             f"<td>{rho_val:.2f}</td>"
             f"<td><code>{top_m}</code></td>"
+            f"{extra_cells}"
             f"</tr>"
         )
 
     table_body = "\n".join(rows_html)
     set_chips = " ".join(f'<span class="chip">{html.escape(s)}</span>' for s in confidence_set)
+    hier_panel = ""
+    if hierarchical_set:
+        h_chips = " ".join(
+            f'<span class="chip">{html.escape(s)} &rarr; {html.escape(f)}</span>'
+            for s, f in hierarchical_set
+        )
+        hier_panel = (
+            '<div class="panel"><h2>Hierarchical Joint Set H<sub>&lambda;</sub> '
+            f"(Service &times; Fault Mechanism)</h2><div>{h_chips}</div></div>"
+        )
+    modality_badge = (
+        f" &nbsp;|&nbsp; Modality: <code>{html.escape(modality_mask)}</code>" if modality_mask else ""
+    )
+    extra_headers = ""
+    if top_operations is not None:
+        extra_headers += "<th>Top Span Op</th>"
+    if top_log_templates is not None:
+        extra_headers += "<th>Top Log Template</th>"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -171,7 +201,7 @@ def render_audit_html(
       Incident: <strong>{html.escape(incident_name)}</strong> &nbsp;|&nbsp;
       Onset Timestamp: <code>{inject_time}</code> &nbsp;|&nbsp;
       Scorer: <code>{html.escape(scorer_name)}</code> &nbsp;|&nbsp;
-      Method: <code>{html.escape(method.upper())}</code> ({html.escape(calibration_source)})
+      Method: <code>{html.escape(method.upper())}</code> ({html.escape(calibration_source)}){modality_badge}
     </p>
   </header>
 
@@ -202,6 +232,7 @@ def render_audit_html(
     <h2>Confidence Set C<sub>1&minus;&alpha;</sub></h2>
     <div>{set_chips}</div>
   </div>
+  {hier_panel}
 
   <div class="panel">
     <h2>Service Scores and Conformal Filtering</h2>
@@ -216,6 +247,7 @@ def render_audit_html(
           <th>Score</th>
           <th>RPC Ratio &rho;</th>
           <th>Top Metric</th>
+          {extra_headers}
         </tr>
       </thead>
       <tbody>
@@ -249,6 +281,10 @@ def write_audit_html(
     symptom_ratio: Mapping[str, float] | None = None,
     latency_ms: float = 0.0,
     calibration_source: str = "Split Conformal",
+    modality_mask: str | None = None,
+    hierarchical_set: Sequence[tuple[str, str]] | None = None,
+    top_operations: Mapping[str, str] | None = None,
+    top_log_templates: Mapping[str, str] | None = None,
 ) -> Path:
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -266,6 +302,10 @@ def write_audit_html(
         symptom_ratio=symptom_ratio,
         latency_ms=latency_ms,
         calibration_source=calibration_source,
+        modality_mask=modality_mask,
+        hierarchical_set=hierarchical_set,
+        top_operations=top_operations,
+        top_log_templates=top_log_templates,
     )
     out.write_text(content, encoding="utf-8")
     return out

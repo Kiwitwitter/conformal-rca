@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata below."
-title: "Conformal-RCA: Distribution-Free Root-Cause Set Localization for Cloud-Native Microservices Under Telemetry Drift"
+title: "conformal-rca: Distribution-Free Root-Cause Set Localization for Cloud-Native Microservices"
 type: software
-version: 0.1.0
-date-released: 2026-12-26
+version: 0.2.0
+date-released: 2026-12-27
 license: MIT
 repository-code: "https://github.com/Kiwitwitter/conformal-rca"
 authors:

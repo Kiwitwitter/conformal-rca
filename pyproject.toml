@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "conformal-rca"
-version = "0.1.0"
+version = "0.2.0"
 description = "Set-valued root-cause localization for microservice telemetry via split and adaptive conformal inference."
 readme = "README.md"
 license = { text = "MIT" }
